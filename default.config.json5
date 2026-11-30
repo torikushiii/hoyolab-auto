@@ -127,7 +127,7 @@
                         check: false, // NOT CURRENTLY SUPPORTED - Genshin uses a different API structure
                     },
                     hilichurl: {
-                        check: false, // Enable to auto-complete Hilichurl Machine Workshop tasks and exchange for Primogems
+                        check: false, // Enable to auto-complete Hilichurl Machine Workshop tasks and exchange for Primogems. Links your mainRegion character to the event automatically
                         redeem: true, // Auto-redeem primogem codes obtained from exchange
                     },
                     discord: {

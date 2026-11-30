@@ -4,6 +4,7 @@ One HoYoLAB account can own a character on every server (America, Europe, Asia, 
 
 - `mainRegion` picks your main server. It is redeemed on first and is the only server that receives single-use codes (Mimo, Hilichurl).
 - `redeemRegions` adds extra servers that also receive public codes.
+- If the Hilichurl Workshop event is not linked to a character yet, it is linked to the `mainRegion` character, so its Primogem codes are earned and redeemed on the same server.
 
 Currently supported for **Genshin Impact** only.
 
@@ -47,6 +48,7 @@ Notes:
 - A server in `redeemRegions` with no character is skipped, with a warning at startup.
 - To find your card character, open your HoYoLAB profile. The startup log also shows it: `Logged into (<uid>) <name> (<region>)`.
 - Daily check-in, stamina, expedition and other features still use the card character.
+- The Hilichurl Workshop link is only made when the event has none. If the event is already linked to another character (for example from the event page, or from a previous `mainRegion`), it stays linked to that character.
 
 ## Which Codes Go Where
 
@@ -83,6 +85,8 @@ Notes:
 4. **Manual `redeem` command** (`HoyoLab.redeemCode` in `hoyolab-modules/template.js`, used by Discord `/redeem` and Telegram): loops over `redeemTargets` in order and calls the game's `redeemCode` once per server, with `redeemTargets` cleared so step 3 does not reroute it. The command reports success only if every server succeeded; otherwise the reply lists each server's result. The command has no option to pick servers; it always uses the config.
 
 5. The redemption request itself is unchanged: `webExchangeCdkey` already takes `uid` and `region`.
+
+6. **Hilichurl Workshop link** (`hoyolab-modules/hilichurl.js`, `#ensureBound`): each event needs a linked character before its task and shop endpoints work (they return `-510001` otherwise). When `qiuqiu/index` reports `bind_uid: false`, the run calls `POST qiuqiu/bind_game_info` with `uid` and `region` from `redeemTargets[0]`, or the card character when `redeemTargets` is `null`, then checks `index` again before continuing.
 
 `redeemTargets` is never pushed into `platform.accounts` as separate accounts. Check-in and reminders iterate that list, so extra entries would cause duplicate check-ins and notifications.
 

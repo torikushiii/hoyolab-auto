@@ -119,8 +119,8 @@ module.exports = class HilichurlWorkshop {
 		}
 
 		// Genshin uses act_list[].act_info structure
-		const gameList = res.body.data.act_list?.map(item => item.act_info) ?? [];
-		const game = gameList.find(g => g.game_id === 2); // Genshin = game_id 2
+		const act = res.body.data.act_list?.find(item => item.act_info?.game_id === 2); // Genshin = game_id 2
+		const game = act?.act_info;
 
 		if (!game) {
 			return { success: false, message: t("Hilichurl Workshop event not active for Genshin Impact") };
@@ -135,9 +135,59 @@ module.exports = class HilichurlWorkshop {
 				startTime: game.start_time,
 				endTime: game.end_time,
 				hasExchange: game.exchange_exist,
-				hasLottery: game.lottery_exist
+				hasLottery: game.lottery_exist,
+				bound: act.bind_uid === true
 			}
 		};
+	}
+
+	async bindGameInfo (accountData, target, versionId) {
+		const cookieData = this.#getCookieData(accountData);
+
+		const res = await this.#request("bind-game-info", {
+			method: "POST",
+			data: {
+				uid: String(target.uid),
+				region: target.region,
+				game_id: 2,
+				version_id: versionId
+			},
+			cookie: cookieData
+		});
+
+		if (res.statusCode !== 200 || res.body?.retcode !== 0) {
+			app.Logger.log(`${this.#instance.fullName}:Hilichurl`, {
+				message: t("Failed to link Genshin UID to Hilichurl Workshop"),
+				args: { uid: target.uid, region: target.region, body: res.body }
+			});
+			return { success: false, message: res.body?.message };
+		}
+
+		return { success: true };
+	}
+
+	async #ensureBound (accountData, gameInfo) {
+		if (gameInfo.data.bound) {
+			return gameInfo;
+		}
+
+		const target = accountData.redeemTargets?.[0] ?? { uid: accountData.uid, region: accountData.region };
+		const bindResult = await this.bindGameInfo(accountData, target, gameInfo.data.versionId);
+		if (!bindResult.success) {
+			return { success: false, message: t `Could not link (${target.uid}) to Hilichurl Workshop: ${bindResult.message}` };
+		}
+
+		app.Logger.info(`${this.#instance.fullName}:Hilichurl`, t `(${accountData.uid}) Linked (${target.uid}) ${app.HoyoLab.getRegion(target.region)} to Hilichurl Workshop`);
+
+		const updated = await this.getGameInfo(accountData);
+		if (!updated.success) {
+			return updated;
+		}
+		if (!updated.data.bound) {
+			return { success: false, message: t("Hilichurl Workshop is still not linked to a Genshin UID") };
+		}
+
+		return updated;
 	}
 
 	async getTasks (accountData, versionId) {
@@ -308,7 +358,12 @@ module.exports = class HilichurlWorkshop {
 			shopStatus: []
 		};
 
-		const gameInfo = await this.getGameInfo(accountData);
+		const initialGameInfo = await this.getGameInfo(accountData);
+		if (!initialGameInfo.success) {
+			return { success: false, message: initialGameInfo.message || t("Failed to get Hilichurl Workshop info") };
+		}
+
+		const gameInfo = await this.#ensureBound(accountData, initialGameInfo);
 		if (!gameInfo.success) {
 			return { success: false, message: gameInfo.message || t("Failed to get Hilichurl Workshop info") };
 		}
@@ -320,33 +375,35 @@ module.exports = class HilichurlWorkshop {
 
 		// Process tasks
 		const tasks = await this.getTasks(accountData, versionId);
-		if (tasks.success) {
-			for (const task of tasks.data) {
-				// Try to auto-complete finishable tasks
-				if (task.status === TaskStatus.ONGOING && FinishableTaskTypes.includes(task.taskType)) {
-					if (TimedTaskTypes.includes(task.taskType) && task.readSeconds > 0) {
-						await sleep((task.readSeconds + 1) * 1000);
-					}
+		if (!tasks.success) {
+			return { success: false, message: t("Failed to fetch Hilichurl tasks") };
+		}
 
-					const finishResult = await this.finishTask(accountData, task.id, versionId);
-					if (finishResult.success) {
-						results.tasksFinished.push(task.name);
-						task.status = TaskStatus.FINISHED;
-						app.Logger.info(`${this.#instance.fullName}:Hilichurl`, t `(${accountData.uid}) Finished task: ${task.name}`);
-					}
-					await sleep(1000);
+		for (const task of tasks.data) {
+			// Try to auto-complete finishable tasks
+			if (task.status === TaskStatus.ONGOING && FinishableTaskTypes.includes(task.taskType)) {
+				if (TimedTaskTypes.includes(task.taskType) && task.readSeconds > 0) {
+					await sleep((task.readSeconds + 1) * 1000);
 				}
 
-				// Claim completed tasks
-				if (task.status === TaskStatus.FINISHED) {
-					const claimResult = await this.claimTaskReward(accountData, task.id, versionId);
-					if (claimResult.success) {
-						results.tasksClaimed.push({ name: task.name, points: task.point });
-						results.points += task.point;
-						app.Logger.info(`${this.#instance.fullName}:Hilichurl`, t `(${accountData.uid}) Claimed ${task.point} points for: ${task.name}`);
-					}
-					await sleep(1000);
+				const finishResult = await this.finishTask(accountData, task.id, versionId);
+				if (finishResult.success) {
+					results.tasksFinished.push(task.name);
+					task.status = TaskStatus.FINISHED;
+					app.Logger.info(`${this.#instance.fullName}:Hilichurl`, t `(${accountData.uid}) Finished task: ${task.name}`);
 				}
+				await sleep(1000);
+			}
+
+			// Claim completed tasks
+			if (task.status === TaskStatus.FINISHED) {
+				const claimResult = await this.claimTaskReward(accountData, task.id, versionId);
+				if (claimResult.success) {
+					results.tasksClaimed.push({ name: task.name, points: task.point });
+					results.points += task.point;
+					app.Logger.info(`${this.#instance.fullName}:Hilichurl`, t `(${accountData.uid}) Claimed ${task.point} points for: ${task.name}`);
+				}
+				await sleep(1000);
 			}
 		}
 
