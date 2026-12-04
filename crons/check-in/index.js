@@ -67,7 +67,7 @@ module.exports = {
 					{ name: t("Result"), value: message.result, inline: true }
 				];
 
-			if (message.platform === "tot") {
+			if (message.platform === "tot" || message.platform === "petit") {
 				fields = fields.filter(i => i.name !== t("Username") && i.name !== t("Rank"));
 			}
 

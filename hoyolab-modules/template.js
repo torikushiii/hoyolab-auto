@@ -103,7 +103,7 @@ module.exports = class HoyoLab {
 				continue;
 			}
 
-			if (this.#name === "honkai" || this.#name === "tot") {
+			if (this.#name === "honkai" || this.#name === "tot" || this.#name === "petit") {
 				const parsedCookie = this.#parseCookie(account.cookie);
 				this.#data.push({
 					cookie: parsedCookie.cookie,
@@ -111,6 +111,10 @@ module.exports = class HoyoLab {
 					refreshCookie: parsedCookie.refreshCookie,
 					allowedPlatforms: account.allowedPlatforms ?? null
 				});
+
+				if (this.#name === "petit") {
+					continue;
+				}
 				break;
 			}
 
@@ -286,7 +290,8 @@ module.exports = class HoyoLab {
 			genshin: "GenshinImpact",
 			starrail: "StarRail",
 			nap: "ZenlessZoneZero",
-			tot: "TearsOfThemis"
+			tot: "TearsOfThemis",
+			petit: "PetitPlanet"
 		};
 
 		return nameMap[this.name] || this.name;
@@ -326,7 +331,7 @@ module.exports = class HoyoLab {
 			};
 		}
 
-		if (this.name !== "honkai") {
+		if (this.name !== "honkai" && this.name !== "petit") {
 			app.Logger.warn("HoyoLab", t `No cookie_token_v2 or account_mid_v2 found in cookie for ${this.name}. This will disable "redeemCode" functionality.`);
 		}
 

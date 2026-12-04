@@ -14,7 +14,8 @@ module.exports = {
 				{ name: "Honkai Impact 3rd", value: "honkai" },
 				{ name: "Honkai: Star Rail", value: "starrail" },
 				{ name: "Zenless Zone Zero", value: "nap" },
-				{ name: "Tears of Themis", value: "tot" }
+				{ name: "Tears of Themis", value: "tot" },
+				{ name: "Petit Planet", value: "petit" }
 			],
 			required: false
 		}
@@ -101,7 +102,7 @@ module.exports = {
 					{ name: t("Result"), value: message.result, inline: true }
 				];
 
-				if (message.platform === "tot") {
+				if (message.platform === "tot" || message.platform === "petit") {
 					fields = fields.filter(f => f.name !== t("Username") && f.name !== t("Rank"));
 				}
 

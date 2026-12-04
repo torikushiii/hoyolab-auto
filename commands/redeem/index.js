@@ -33,7 +33,8 @@ module.exports = {
 		const { interaction } = context;
 		const supportedGames = app.HoyoLab.supportedGames({ blacklist: [
 			"honkai",
-			"tot"
+			"tot",
+			"petit"
 		]});
 
 		if (supportedGames.length === 0) {

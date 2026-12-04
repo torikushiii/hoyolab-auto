@@ -30,6 +30,13 @@ const config = {
 			// "account_cookie_2",
 			// ... more account cookies
 		]
+	},
+	petit: {
+		data: [
+			// "account_cookie_1",
+			// "account_cookie_2",
+			// ... more account cookies
+		]
 	}
 };
 
@@ -129,8 +136,29 @@ const DEFAULT_CONSTANTS = {
 			home: "https://sg-public-api.hoyolab.com/event/luna/zzz/os/home",
 			sign: "https://sg-public-api.hoyolab.com/event/luna/zzz/os/sign"
 		}
+	},
+	petit: {
+		ACT_ID: "e202611201450041",
+		successMessage: "Successfully signed in",
+		signedMessage: "Already signed in today",
+		game: "Petit Planet",
+		gameId: 10,
+		assets: {
+			author: "Petit Planet",
+			game: "Petit Planet",
+			icon: "https://fastcdn.hoyoverse.com/static-resource-v2/2026/12/03/34b01ca99f5cb3b9e18a96a147f9d86f_515892514686235205.png"
+		},
+		url: {
+			info: "https://sg-act-public-api.hoyolab.com/event/luna/hyg/os/info",
+			home: "https://sg-act-public-api.hoyolab.com/event/luna/hyg/os/home",
+			sign: "https://sg-act-public-api.hoyolab.com/event/luna/hyg/os/sign"
+		}
 	}
 };
+
+const GAMES = Object.keys(DEFAULT_CONSTANTS);
+const CODE_REDEMPTION_UNSUPPORTED = new Set(["honkai", "petit"]);
+const NO_CHARACTER_RETCODE = -10002;
 
 // Web redemption pages, used to offer a manual fallback when redemption fails
 const REDEMPTION_LINKS = {
@@ -393,6 +421,10 @@ class Game {
 				updateAuthenticationAlert(this, cookieData, "check-in", true);
 			}
 
+			if (data.retcode === NO_CHARACTER_RETCODE) {
+				console.warn(`${this.fullName}:sign`, t `No ${this.fullName} character found, create one in-game first`);
+				return { success: false };
+			}
 			if (response.getResponseCode() !== 200 || data.retcode !== 0) {
 				console.error(`${this.fullName}:sign`, t("Failed to sign in."), data);
 				return { success: false };
@@ -414,6 +446,8 @@ class Game {
 				return "hk4e";
 			case "zenless":
 				return "zzz";
+			case "petit":
+				return "hyg";
 			default:
 				return "";
 		}
@@ -815,7 +849,7 @@ function checkInGame (gameName) {
 			// Only attempt code redemption if enabled in config
 			if (config.enableCodeRedemption) {
 				for (const account of game.redemptionAccounts) {
-					if (gameName === "honkai") {
+					if (CODE_REDEMPTION_UNSUPPORTED.has(gameName)) {
 						continue;
 					}
 
@@ -1122,7 +1156,7 @@ function buildCodeRedeemEmbed (game, account, assets, results) {
 
 // Read-only activity; this does not refresh tokens or guarantee a longer session.
 async function keepAliveCookies () {
-	for (const gameName of ["genshin", "honkai", "starrail", "zenless"]) {
+	for (const gameName of GAMES) {
 		const accounts = config[gameName]?.data || [];
 		if (accounts.length === 0) {
 			continue;
@@ -1154,9 +1188,7 @@ function removeCookieKeepAlive () {
 }
 
 function checkInAllGames () {
-	const games = ["genshin", "honkai", "starrail", "zenless"];
-
-	return Promise.all(games.map(checkInGame))
+	return Promise.all(GAMES.map(checkInGame))
 		.then((results) => {
 			console.log(t("All games checked in successfully"));
 			return results.flat();
@@ -1167,16 +1199,15 @@ function checkInAllGames () {
 }
 
 function manuallyRedeemCodes (gameName, forceRedeem = false) {
-	if (![
-		"genshin", "honkai", "starrail", "zenless"
-	].includes(gameName)) {
-		console.error(t `Invalid game name: ${gameName}. Must be one of: genshin, honkai, starrail, zenless`);
+	if (!GAMES.includes(gameName)) {
+		console.error(t `Invalid game name: ${gameName}. Must be one of: ${GAMES.join(", ")}`);
 		return Promise.reject(new Error(t `Invalid game name: ${gameName}`));
 	}
 
-	if (gameName === "honkai") {
-		console.warn(t("Code redemption is not supported for Honkai Impact 3rd"));
-		return Promise.resolve({ success: false, message: t("Code redemption is not supported for Honkai Impact 3rd") });
+	if (CODE_REDEMPTION_UNSUPPORTED.has(gameName)) {
+		const message = t `Code redemption is not supported for ${DEFAULT_CONSTANTS[gameName].game}`;
+		console.warn(message);
+		return Promise.resolve({ success: false, message });
 	}
 
 	// Check if code redemption is enabled (can be bypassed with forceRedeem)

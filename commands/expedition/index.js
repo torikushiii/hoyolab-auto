@@ -88,6 +88,7 @@ module.exports = {
 		const supportedGames = app.HoyoLab.supportedGames({ blacklist: [
 			"honkai",
 			"tot",
+			"petit",
 			"nap"
 		]});
 

@@ -280,5 +280,15 @@
                 },
             ],
         },
+        {
+            id: 6,
+            active: false, // Set to true if you want to enable Petit Planet (works with the same cookie as Genshin Impact)
+            type: 'petit',
+            data: [
+                {
+                    cookie: '',
+                },
+            ],
+        },
     ],
 }

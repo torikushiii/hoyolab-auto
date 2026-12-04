@@ -59,9 +59,23 @@
            // "account_cookie_2",
            // ... more account cookies
          ]
+       },
+       zenless: {
+         data: [
+           // "account_cookie_1",
+           // ... more account cookies
+         ]
+       },
+       petit: {
+         data: [
+           // "account_cookie_1", // the same cookie as your Genshin account works
+           // ... more account cookies
+         ]
        }
      };
      ```
+
+     Petit Planet accounts without an in-game character are skipped with a warning in the execution log.
 
    - **Discord notifications (optional):** Set `DISCORD_WEBHOOK` to your webhook URL to get a Discord message for every check-in.
 
@@ -69,7 +83,7 @@
      const DISCORD_WEBHOOK = "https://discord.com/api/webhooks/...";
      ```
 
-   - **Automatic code redemption (optional):** Set `enableCodeRedemption` to `true` to redeem new codes on each scheduled run, including when the account has already checked in that day. Not supported for Honkai Impact 3rd.
+   - **Automatic code redemption (optional):** Set `enableCodeRedemption` to `true` to redeem new codes on each scheduled run, including when the account has already checked in that day. Not supported for Honkai Impact 3rd or Petit Planet.
 
      ```javascript
      const config = {
