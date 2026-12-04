@@ -12,7 +12,8 @@
         enabled: false, // Set to false if you don't want to receive test notifications on startup
     },
     // Optional: fetch auto-redeem codes from your own hoyoverse-api instance instead of
-    // api.ennead.cc (https://github.com/torikushiii/hoyoverse-api). Base URL, e.g. 'https://example.com/mihoyo'
+    // api.ennead.cc (https://github.com/torikushiii/hoyoverse-api). A base URL, or a list
+    // tried in order, e.g. ['https://example.com/mihoyo', 'https://api.ennead.cc/mihoyo']
     // codeApi: '',
     notifications: {
         // 'all' = notify every check-in result, 'failures' = only notify when a check-in fails, 'none' = never notify
