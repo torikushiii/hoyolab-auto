@@ -11,6 +11,8 @@
     testNotification: {
         enabled: false, // Set to false if you don't want to receive test notifications on startup
     },
+    // Code APIs tried in order for auto-redeem; the next one is used when one is down.
+    // codeApiBases: ['https://api.ennead.cc/mihoyo', 'https://api.satrawi.com/hoyolab'],
     notifications: {
         // 'all' = notify every check-in result, 'failures' = only notify when a check-in fails, 'none' = never notify
         checkIn: 'all',
