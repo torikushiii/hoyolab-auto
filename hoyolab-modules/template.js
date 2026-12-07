@@ -116,13 +116,29 @@ module.exports = class HoyoLab {
 			}
 
 			if (this.#name === "petit") {
-				const { redeemCode } = account;
+				const { redeemCode, mainRegion, redeemRegions } = account;
 				if (redeemCode && typeof redeemCode !== "boolean") {
 					throw new app.Error({
 						message: t("Invalid check provided for HoyoLab expected boolean."),
 						args: {
 							redeemCode,
 							type: typeof redeemCode
+						}
+					});
+				}
+				if (mainRegion !== undefined && typeof mainRegion !== "string") {
+					throw new app.Error({
+						message: t("Invalid mainRegion provided for HoyoLab expected string."),
+						args: {
+							mainRegion
+						}
+					});
+				}
+				if (redeemRegions !== undefined && (!Array.isArray(redeemRegions) || redeemRegions.some(i => typeof i !== "string"))) {
+					throw new app.Error({
+						message: t("Invalid redeemRegions provided for HoyoLab expected array of strings."),
+						args: {
+							redeemRegions
 						}
 					});
 				}
@@ -134,6 +150,8 @@ module.exports = class HoyoLab {
 					refreshCookie: parsedCookie.refreshCookie,
 					redeemCode: parsedCookie.codeRedeem !== false ? redeemCode : parsedCookie.codeRedeem,
 					redeemCodeConfigured: redeemCode,
+					mainRegion: mainRegion ?? "default",
+					redeemRegions: redeemRegions ?? [],
 					discord: account.discord ?? null,
 					allowedPlatforms: account.allowedPlatforms ?? null
 				});

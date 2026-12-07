@@ -487,6 +487,42 @@ test("petit: login resolves character uid/region from game card or role fallback
 		assert.equal(withoutRole.accounts[0].uid, "111");
 		assert.equal(withoutRole.accounts[0].region, "Global");
 		assert.equal(withoutRole.accounts[0].redeemCode, false);
+		assert.equal(withoutRole.accounts[0].redeemTargets, null);
+
+		let roleFetches = 0;
+		globalThis.app.Got = async (_name, opts) => {
+			if (opts.url.includes("getGameRecordCard")) {
+				return { statusCode: 200, body: { retcode: 0, data: { list: []} } };
+			}
+			roleFetches++;
+			return {
+				statusCode: 200,
+				body: {
+					retcode: 0,
+					data: {
+						list: [
+							{ game_uid: "90001", nickname: "USChar", region: "prod_official_us", level: 5 },
+							{ game_uid: "90002", nickname: "EUChar", region: "prod_official_eu", level: 12 }
+						]
+					}
+				}
+			};
+		};
+		const multiRegion = new PetitPlanet({
+			id: 8,
+			data: [{
+				cookie,
+				redeemCode: true,
+				mainRegion: "prod_official_eu",
+				redeemRegions: ["prod_official_us", "prod_official_asia"]
+			}]
+		});
+		await multiRegion.login();
+		assert.equal(roleFetches, 1);
+		assert.deepEqual(
+			multiRegion.accounts[0].redeemTargets.map(t => [t.uid, t.region]),
+			[["90002", "prod_official_eu"], ["90001", "prod_official_us"]]
+		);
 	}
 	finally {
 		HoyoLab.list = originalList;
@@ -497,4 +533,41 @@ test("petit: login resolves character uid/region from game card or role fallback
 			globalThis.app = originalApp;
 		}
 	}
+});
+
+test("petit: redeemRegions redeems public codes once per selected server, main server first", async () => {
+	const h = harness(new Map([["petit-code", ["OLD"]]]));
+	h.state.accounts = [{
+		...account,
+		platform: "petit",
+		uid: "90001",
+		region: "prod_official_us",
+		redeemTargets: [
+			{ uid: "90002", region: "prod_official_eu" },
+			{ uid: "90001", region: "prod_official_us" }
+		]
+	}];
+	const cron = h.load("crons/code-redeem/utils.js");
+	const result = await cron.checkAndRedeem({ petit: [{ code: "PTPL1204" }]});
+	assert.deepEqual(
+		h.calls.map(call => [call.json.uid, call.json.region]),
+		[["90002", "prod_official_eu"], ["90001", "prod_official_us"]]
+	);
+	assert.equal(result.success.length, 2);
+	await cron.checkAndRedeem({ petit: [{ code: "PTPL1204" }]});
+	assert.equal(h.calls.length, 2);
+});
+
+test("petit: single-use reward codes go to the main server", async () => {
+	const h = harness();
+	const RewardCode = h.load("hoyolab-modules/petit/redeem-code.js");
+	const rewardCodes = new RewardCode({ config: { url: { redemption: "https://example.test/redeem" } } });
+	await rewardCodes.redeemCode({
+		...account,
+		redeemTargets: [
+			{ uid: "90002", region: "prod_official_eu" },
+			{ uid: "90001", region: "prod_official_us" }
+		]
+	}, "SINGLEUSE");
+	assert.deepEqual(h.calls.map(call => [call.json.uid, call.json.region]), [["90002", "prod_official_eu"]]);
 });

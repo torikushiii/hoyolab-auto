@@ -66,34 +66,94 @@ module.exports = class PetitPlanet extends require("../template.js") {
 		return res.body.data.list.find(i => i.game_id === this.gameId) ?? null;
 	}
 
-	async #getGameRole (account) {
-		const res = await app.Got("HoYoLab", {
-			url: this.config.url.roles,
-			responseType: "json",
-			throwHttpErrors: false,
-			searchParams: {
-				game_biz: "hyg_global"
-			},
-			headers: {
-				Cookie: account.cookie
-			}
-		});
+	async #getGameRoles (account) {
+		let res;
+		try {
+			res = await app.Got("HoYoLab", {
+				url: this.config.url.roles,
+				responseType: "json",
+				throwHttpErrors: false,
+				searchParams: {
+					game_biz: "hyg_global"
+				},
+				headers: {
+					Cookie: account.cookie
+				}
+			});
+		}
+		catch (e) {
+			res = { error: e.message };
+		}
 
-		if (res.statusCode !== 200 || res.body?.retcode !== 0 || !Array.isArray(res.body?.data?.list)) {
+		const { body, statusCode, error } = res;
+		const roles = body?.data?.list;
+		if (statusCode !== 200 || body?.retcode !== 0 || !Array.isArray(roles)) {
+			return {
+				roles: null,
+				statusCode,
+				retcode: body?.retcode,
+				message: body?.message ?? error
+			};
+		}
+
+		return { roles };
+	}
+
+	async #getRedeemTargets (account, defaultRole, prefetchedRoles = null) {
+		const mainRegion = account.mainRegion ?? "default";
+		const regions = account.redeemRegions ?? [];
+		if (!defaultRole || (mainRegion === "default" && regions.length === 0)) {
 			return null;
 		}
 
-		const role = res.body.data.list[0];
-		if (!role?.game_uid || !role?.region) {
+		const roleResult = prefetchedRoles ?? await this.#getGameRoles(account);
+		const roles = roleResult.roles;
+		if (!Array.isArray(roles)) {
+			app.Logger.warn(this.fullName, {
+				message: t `Could not fetch Petit Planet characters for redeemRegions, redeeming codes on (${defaultRole.uid}) only`,
+				args: {
+					statusCode: roleResult.statusCode,
+					retcode: roleResult.retcode,
+					message: roleResult.message
+				}
+			});
 			return null;
 		}
 
-		return {
+		const toTarget = role => ({
 			uid: role.game_uid,
 			nickname: role.nickname ?? "",
 			region: role.region,
 			level: role.level ?? ""
-		};
+		});
+
+		let main = defaultRole;
+		if (mainRegion !== "default") {
+			const role = roles.find(i => i.region === mainRegion);
+			if (role) {
+				main = toTarget(role);
+			}
+			else {
+				app.Logger.warn(this.fullName, t `No Petit Planet character found on ${mainRegion}, using (${defaultRole.uid}) as main redemption server`);
+			}
+		}
+
+		const targets = [main];
+		for (const region of new Set(regions)) {
+			if (region === main.region) {
+				continue;
+			}
+
+			const role = roles.find(i => i.region === region);
+			if (!role) {
+				app.Logger.warn(this.fullName, t `No Petit Planet character found on ${region} for (${defaultRole.uid}), skipping it for code redemption`);
+				continue;
+			}
+
+			targets.push(toTarget(role));
+		}
+
+		return targets;
 	}
 
 	async login () {
@@ -107,18 +167,33 @@ module.exports = class PetitPlanet extends require("../template.js") {
 				this.#logo = card.logo;
 			}
 
-			const role = card?.game_role_id && card?.region
+			let role = card?.game_role_id && card?.region
 				? {
 					uid: card.game_role_id,
 					nickname: card.nickname ?? "",
 					region: card.region,
 					level: card.level ?? ""
 				}
-				: await this.#getGameRole(account);
+				: null;
+
+			let prefetchedRoles = null;
+			if (!role) {
+				prefetchedRoles = await this.#getGameRoles(account);
+				const firstRole = prefetchedRoles.roles?.find(i => i?.game_uid && i?.region);
+				if (firstRole) {
+					role = {
+						uid: firstRole.game_uid,
+						nickname: firstRole.nickname ?? "",
+						region: firstRole.region,
+						level: firstRole.level ?? ""
+					};
+				}
+			}
 
 			const hasCharacter = Boolean(role?.uid && role?.region);
 			const region = hasCharacter ? role.region : "Global";
 			const offset = hasCharacter ? app.HoyoLab.getRegion(region) : "GLOBAL";
+			const redeemTargets = hasCharacter ? await this.#getRedeemTargets(account, role, prefetchedRoles) : null;
 
 			if (!hasCharacter && account.redeemCode !== false) {
 				app.Logger.warn(this.fullName, t `No Petit Planet character found for account ${account.ltuid}, code redemption will be disabled`);
@@ -133,6 +208,7 @@ module.exports = class PetitPlanet extends require("../template.js") {
 				level: role?.level ?? "",
 				redeemCode: hasCharacter ? account.redeemCode : false,
 				redeemCodeConfigured: hasCharacter ? account.redeemCodeConfigured : false,
+				redeemTargets,
 				cookie: account.cookie,
 				game: {
 					name: "Petit Planet",
