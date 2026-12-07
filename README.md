@@ -37,7 +37,7 @@ If you don't have a server to run this script and simply just want to use it for
 ## Supported Games
 - [x] Honkai Impact 3rd (Daily Check-In only)
 - [x] Tears of Themis (Daily Check-In only)
-- [x] Petit Planet (Daily Check-In only)
+- [x] Petit Planet (Daily Check-In and Code Redeems)
 - [x] Genshin Impact
 - [x] Honkai: Star Rail
 - [x] Zenless Zone Zero
@@ -54,6 +54,7 @@ to an IANA timezone such as `America/New_York` to use local time with daylight-s
 
 - **Petit Planet**:
   - **Daily check-in**: Runs every midnight local time.
+  - **Code Redeems**: Search for codes and redeem them automatically.
 
 - **Genshin Impact**:
   - **Daily check-in**: Runs every midnight local time.

@@ -1,6 +1,7 @@
 const { t } = require("../../localization/index.js");
 
 const CheckIn = require("./check-in.js");
+const RedeemCode = require("./redeem-code.js");
 
 const DEFAULT_LOGO = "https://hyl-static-res-prod.hoyolab.com/communityweb/business/nxx_hoyoverse.png";
 
@@ -16,7 +17,9 @@ const DEFAULT_CONSTANTS = {
 	url: {
 		info: "https://sg-act-public-api.hoyolab.com/event/luna/hyg/os/info",
 		home: "https://sg-act-public-api.hoyolab.com/event/luna/hyg/os/home",
-		sign: "https://sg-act-public-api.hoyolab.com/event/luna/hyg/os/sign"
+		sign: "https://sg-act-public-api.hoyolab.com/event/luna/hyg/os/sign",
+		redemption: "https://hyg-sdk-os.hoyoverse.com/common/apicdkey/api/webExchangeCdkeyRisk",
+		roles: "https://api-account-os.hoyoverse.com/account/binding/api/getUserGameRolesByLtoken"
 	}
 };
 
@@ -63,6 +66,36 @@ module.exports = class PetitPlanet extends require("../template.js") {
 		return res.body.data.list.find(i => i.game_id === this.gameId) ?? null;
 	}
 
+	async #getGameRole (account) {
+		const res = await app.Got("HoYoLab", {
+			url: this.config.url.roles,
+			responseType: "json",
+			throwHttpErrors: false,
+			searchParams: {
+				game_biz: "hyg_global"
+			},
+			headers: {
+				Cookie: account.cookie
+			}
+		});
+
+		if (res.statusCode !== 200 || res.body?.retcode !== 0 || !Array.isArray(res.body?.data?.list)) {
+			return null;
+		}
+
+		const role = res.body.data.list[0];
+		if (!role?.game_uid || !role?.region) {
+			return null;
+		}
+
+		return {
+			uid: role.game_uid,
+			nickname: role.nickname ?? "",
+			region: role.region,
+			level: role.level ?? ""
+		};
+	}
+
 	async login () {
 		this.#logo = DEFAULT_LOGO;
 		this.#color = 0xF4C85D;
@@ -74,18 +107,38 @@ module.exports = class PetitPlanet extends require("../template.js") {
 				this.#logo = card.logo;
 			}
 
+			const role = card?.game_role_id && card?.region
+				? {
+					uid: card.game_role_id,
+					nickname: card.nickname ?? "",
+					region: card.region,
+					level: card.level ?? ""
+				}
+				: await this.#getGameRole(account);
+
+			const hasCharacter = Boolean(role?.uid && role?.region);
+			const region = hasCharacter ? role.region : "Global";
+			const offset = hasCharacter ? app.HoyoLab.getRegion(region) : "GLOBAL";
+
+			if (!hasCharacter && account.redeemCode !== false) {
+				app.Logger.warn(this.fullName, t `No Petit Planet character found for account ${account.ltuid}, code redemption will be disabled`);
+			}
+
 			this.accounts.push({
 				platform: this.name,
-				uid: account.ltuid,
-				nickname: card?.nickname ?? "",
-				region: card?.region ? app.HoyoLab.getRegion(card.region) : "Global",
-				timezone: "GLOBAL",
-				level: "",
+				uid: hasCharacter ? role.uid : account.ltuid,
+				nickname: role?.nickname ?? "",
+				region,
+				timezone: (offset === "TW/HK/MO") ? "SEA" : (offset === t("Unknown") ? "GLOBAL" : offset),
+				level: role?.level ?? "",
+				redeemCode: hasCharacter ? account.redeemCode : false,
+				redeemCodeConfigured: hasCharacter ? account.redeemCodeConfigured : false,
 				cookie: account.cookie,
 				game: {
 					name: "Petit Planet",
 					short: "PP"
 				},
+				discord: (account?.discord?.userId?.length === 0) ? null : account.discord ?? null,
 				assets: {
 					...this.config.assets,
 					...this.config.url,
@@ -96,7 +149,12 @@ module.exports = class PetitPlanet extends require("../template.js") {
 			});
 
 			accountList++;
-			app.Logger.info(this.fullName, t `Logged into account ${accountList} [${account.ltuid}] (Petit Planet)`);
+			if (hasCharacter) {
+				app.Logger.info(this.fullName, t `Logged into (${role.uid}) ${role.nickname} (${offset})`);
+			}
+			else {
+				app.Logger.info(this.fullName, t `Logged into account ${accountList} [${account.ltuid}] (Petit Planet)`);
+			}
 		}
 	}
 
@@ -110,5 +168,10 @@ module.exports = class PetitPlanet extends require("../template.js") {
 		});
 
 		return await ci.checkAndExecute();
+	}
+
+	async redeemCode (accountData, code) {
+		const rc = new RedeemCode(this);
+		return await rc.redeemCode(accountData, code);
 	}
 };
