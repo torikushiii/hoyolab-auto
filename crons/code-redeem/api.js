@@ -19,9 +19,6 @@ const getVersion = () => {
 	return version;
 };
 
-// `codeApi` in config.json5 points auto-redeem at a self-hosted hoyoverse-api
-// (github.com/torikushiii/hoyoverse-api) instead of api.ennead.cc. A list is tried
-// in order, moving to the next base URL when one fails.
 const getApiBases = () => {
 	const configured = app.Config.get("codeApi");
 	const bases = [configured].flat().filter((i) => typeof i === "string" && i.trim());
