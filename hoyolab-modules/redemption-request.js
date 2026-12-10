@@ -43,7 +43,8 @@ const updatePending = async (key, code, add) => {
 
 // Public codes, event rewards and manual redemptions share the same account cooldown.
 const redemptionRequest = async (options, { persist = false } = {}) => {
-	const params = options.searchParams;
+	const payloadKey = options.json ? "json" : "searchParams";
+	const params = options[payloadKey];
 	const key = accountKey(params.game_biz, params);
 	const code = String(params.cdkey).toUpperCase();
 	const previous = queues.get(key) ?? Promise.resolve();
@@ -62,7 +63,7 @@ const redemptionRequest = async (options, { persist = false } = {}) => {
 			try {
 				res = await app.Got("HoYoLab", {
 					...options,
-					searchParams: { ...params, ...(params.t !== undefined && { t: Date.now() }) }
+					[payloadKey]: { ...params, ...(params.t !== undefined && { t: Date.now() }) }
 				});
 			}
 			finally {

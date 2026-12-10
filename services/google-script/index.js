@@ -157,14 +157,15 @@ const DEFAULT_CONSTANTS = {
 };
 
 const GAMES = Object.keys(DEFAULT_CONSTANTS);
-const CODE_REDEMPTION_UNSUPPORTED = new Set(["honkai", "petit"]);
+const CODE_REDEMPTION_UNSUPPORTED = new Set(["honkai"]);
 const NO_CHARACTER_RETCODE = -10002;
 
 // Web redemption pages, used to offer a manual fallback when redemption fails
 const REDEMPTION_LINKS = {
 	genshin: "https://genshin.hoyoverse.com/en/gift",
 	starrail: "https://hsr.hoyoverse.com/gift",
-	zenless: "https://zenless.hoyoverse.com/redemption"
+	zenless: "https://zenless.hoyoverse.com/redemption",
+	petit: "https://planet.hoyoverse.com/en-us/redeem"
 };
 
 const REDEEM_ERROR_MESSAGES = {
@@ -550,11 +551,13 @@ class Game {
 			case "os_euro":
 			case "prod_gf_eu":
 			case "prod_official_eur":
+			case "prod_official_eu":
 				return "EU";
 			case "usa01":
 			case "os_usa":
 			case "prod_gf_us":
 			case "prod_official_usa":
+			case "prod_official_us":
 				return "NA";
 			default:
 				return "Unknown";
@@ -639,6 +642,7 @@ class Game {
 			case "genshin": return "genshin";
 			case "starrail": return "starrail";
 			case "zenless": return "zenless";
+			case "petit": return "petitplanet";
 			default: throw new Error(t `Unknown game: ${this.name}`);
 		}
 	}
@@ -650,14 +654,32 @@ class Game {
 			? codeEntry.rewards
 			: [];
 
-		const url = this.getRedemptionUrl(account, code);
+		const isPetit = this.name === "petit";
+		const url = isPetit ? this.getBaseRedemptionUrl() : this.getRedemptionUrl(account, code);
 		const options = {
-			method: this.name === "starrail" ? "POST" : "GET",
+			method: (this.name === "starrail" || isPetit) ? "POST" : "GET",
 			muteHttpExceptions: true,
 			headers: {
 				"User-Agent": this.userAgent,
-				Cookie: account.cookie
-			}
+				Cookie: account.cookie,
+				...(isPetit && {
+					Origin: "https://planet.hoyoverse.com",
+					Referer: "https://planet.hoyoverse.com/"
+				})
+			},
+			...(isPetit && {
+				contentType: "application/json",
+				payload: JSON.stringify({
+					t: Date.now(),
+					lang: "en",
+					uid: account.uid,
+					region: this.mapToInternalRegion(account.region),
+					cdkey: code,
+					game_biz: "hyg_global",
+					platform: "4",
+					device_uuid: Utilities.getUuid()
+				})
+			})
 		};
 
 		try {
@@ -698,6 +720,18 @@ class Game {
 					authenticationFailed,
 					retryable: authenticationFailed || RETRYABLE_REDEEM_RETCODES.includes(data.retcode),
 					message: (REDEEM_ERROR_MESSAGES[data.retcode] && t(REDEEM_ERROR_MESSAGES[data.retcode])) || data.message || t `Unknown error (retcode ${data.retcode})`
+				};
+			}
+
+			if (data.data?.gee_test_param?.should_pop_verify) {
+				console.error(t `Code ${code} redemption failed for ${target}:`, data);
+				return {
+					code,
+					rewards,
+					success: false,
+					authenticationFailed: false,
+					retryable: false,
+					message: t("Captcha required, please redeem manually")
 				};
 			}
 
@@ -743,6 +777,9 @@ class Game {
 			case "zenless":
 				params.push("game_biz=nap_global");
 				break;
+			case "petit":
+				params.push("game_biz=hyg_global");
+				break;
 		}
 
 		return `${baseUrl}?${params.join("&")}`;
@@ -767,6 +804,12 @@ class Game {
 				SEA: "prod_gf_jp",
 				EU: "prod_gf_eu",
 				NA: "prod_gf_us"
+			},
+			petit: {
+				NA: "prod_official_us",
+				EU: "prod_official_eu",
+				SEA: "prod_official_asia",
+				TW: "prod_official_cht"
 			}
 		};
 
@@ -788,6 +831,7 @@ class Game {
 			case "genshin": return "https://sg-hk4e-api.hoyoverse.com/common/apicdkey/api/webExchangeCdkey";
 			case "starrail": return "https://sg-hkrpg-api.hoyoverse.com/common/apicdkey/api/webExchangeCdkeyRisk";
 			case "zenless": return "https://public-operation-nap.hoyoverse.com/common/apicdkey/api/webExchangeCdkey";
+			case "petit": return "https://hyg-sdk-os.hoyoverse.com/common/apicdkey/api/webExchangeCdkeyRisk";
 			default: throw new Error(t `Unknown game: ${this.name}`);
 		}
 	}
@@ -1285,6 +1329,10 @@ function redeemStarRailCodes () {
 
 function redeemZenlessCodes () {
 	return manuallyRedeemCodes("zenless", false);
+}
+
+function redeemPetitPlanetCodes () {
+	return manuallyRedeemCodes("petit", false);
 }
 
 // Uses the same catalog and formatter as the Node.js application and setup page.

@@ -86,7 +86,7 @@ module.exports = class Command extends require("./template.js") {
 			switch (param.type) {
 				case "string":
 					if (param.accounts) {
-						const accounts = app.HoyoLab.getActiveAccounts({ blacklist: ["honkai", "tot", "petit"]});
+						const accounts = app.HoyoLab.getActiveAccounts({ blacklist: param.blacklist ?? ["honkai", "tot", "petit"]});
 
 						if (accounts.length === 0) {
 							continue;

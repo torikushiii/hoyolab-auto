@@ -11,7 +11,8 @@ module.exports = {
 			choices: [
 				{ name: "Genshin Impact", value: "genshin" },
 				{ name: "Honkai: Star Rail", value: "starrail" },
-				{ name: "Zenless Zone Zero", value: "nap" }
+				{ name: "Zenless Zone Zero", value: "nap" },
+				{ name: "Petit Planet", value: "petit" }
 			],
 			required: true
 		},
@@ -20,7 +21,8 @@ module.exports = {
 			description: t("Select the account you want to check notes for."),
 			type: "string",
 			required: true,
-			accounts: true
+			accounts: true,
+			blacklist: ["honkai", "tot"]
 		},
 		{
 			name: "code",
@@ -33,8 +35,7 @@ module.exports = {
 		const { interaction } = context;
 		const supportedGames = app.HoyoLab.supportedGames({ blacklist: [
 			"honkai",
-			"tot",
-			"petit"
+			"tot"
 		]});
 
 		if (supportedGames.length === 0) {
@@ -80,6 +81,9 @@ module.exports = {
 
 		if (game === "zenless" || game === "zzz") {
 			game = "nap";
+		}
+		else if (game === "petitplanet" || game === "pp" || game === "hyg") {
+			game = "petit";
 		}
 
 		code = code.toUpperCase();

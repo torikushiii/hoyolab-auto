@@ -73,7 +73,7 @@ const harness = (store = new Map()) => {
 	return { load, calls, state, store, request: load("hoyolab-modules/redemption-request.js") };
 };
 
-for (const game of ["genshin", "starrail", "zenless"]) {
+for (const game of ["genshin", "starrail", "zenless", "petit"]) {
 	test(`${game}: public and reward redemptions use the same queue`, async () => {
 		const h = harness();
 		const publicCodes = h.load(`crons/code-redeem/${game}.js`);
@@ -84,9 +84,11 @@ for (const game of ["genshin", "starrail", "zenless"]) {
 			rewardCodes.redeemCode(account, "REWARD")
 		]);
 		assert.equal(h.calls.length, 2);
-		assert.equal(h.calls[1].searchParams.cdkey, "REWARD");
+		const firstParams = h.calls[0].searchParams ?? h.calls[0].json;
+		const secondParams = h.calls[1].searchParams ?? h.calls[1].json;
+		assert.equal(secondParams.cdkey, "REWARD");
 		assert.ok(h.calls[1].at - h.calls[0].at >= 6000);
-		assert.equal(h.calls[0].searchParams.game_biz, h.calls[1].searchParams.game_biz);
+		assert.equal(firstParams.game_biz, secondParams.game_biz);
 	});
 }
 
@@ -333,4 +335,239 @@ test("manual redeem command redeems on every configured server, main server firs
 	finally {
 		Object.assign(HoyoLab, original);
 	}
+});
+
+test("petit: checkAndRedeem redeems public codes with POST JSON payload and handles captcha risk", async () => {
+	const h = harness(new Map([["petit-code", ["OLD"]]]));
+	h.state.accounts = [{
+		...account,
+		platform: "petit",
+		uid: "90001",
+		region: "prod_official_us",
+		game: { name: "Petit Planet", short: "PP" }
+	}];
+	h.state.respond = async (data) => data.json.cdkey === "CAPTCHA"
+		? { statusCode: 200, body: { retcode: 0, message: "OK", data: { gee_test_param: { should_pop_verify: true } } } }
+		: response();
+
+	const cron = h.load("crons/code-redeem/utils.js");
+	const result = await cron.checkAndRedeem({
+		petit: [
+			{ code: "PTPL1204", rewards: ["Curio Sea Whistle ×10"] },
+			{ code: "CAPTCHA", rewards: [] }
+		]
+	});
+
+	assert.equal(h.calls.length, 2);
+	assert.equal(h.calls[0].url, "https://hyg-sdk-os.hoyoverse.com/common/apicdkey/api/webExchangeCdkeyRisk");
+	assert.equal(h.calls[0].method, "POST");
+	assert.equal(h.calls[0].headers.Origin, "https://planet.hoyoverse.com");
+	assert.equal(h.calls[0].headers.Referer, "https://planet.hoyoverse.com/");
+	assert.equal(h.calls[0].json.game_biz, "hyg_global");
+	assert.equal(h.calls[0].json.uid, "90001");
+	assert.equal(h.calls[0].json.region, "prod_official_us");
+	assert.equal(h.calls[0].json.platform, "4");
+	assert.ok(h.calls[0].json.device_uuid);
+	assert.equal(result.success.length, 1);
+	assert.equal(result.success[0].code.code, "PTPL1204");
+	assert.equal(result.failed.length, 1);
+	assert.equal(result.failed[0].code.code, "CAPTCHA");
+	assert.match(result.failed[0].reason, /Captcha/i);
+	const message = cron.buildMessage("failed", result.failed[0]);
+	assert.match(message.telegram, /https:\/\/planet\.hoyoverse\.com\/en-us\/redeem\?code=CAPTCHA/);
+});
+
+test("petit: region mapping recognizes prod_official_us and prod_official_eu", () => {
+	const HoyoLab = require("../hoyolab-modules/template.js");
+	assert.equal(HoyoLab.getRegion("prod_official_us"), "NA");
+	assert.equal(HoyoLab.getRegion("prod_official_eu"), "EU");
+	assert.equal(HoyoLab.getRegion("prod_official_asia"), "SEA");
+	assert.equal(HoyoLab.getRegion("prod_official_cht"), "TW/HK/MO");
+});
+
+test("petit: Google Apps Script redeems via POST JSON with Petit Planet region mapping", async () => {
+	const requests = [];
+	const context = vm.createContext({
+		console,
+		PropertiesService: {
+			getScriptProperties: () => ({
+				getProperty: () => null,
+				setProperty: () => {},
+				deleteProperty: () => {}
+			})
+		},
+		Utilities: {
+			getUuid: () => "test-uuid",
+			sleep: () => {},
+			computeDigest: () => [1, 2, 3],
+			DigestAlgorithm: { SHA_256: "SHA_256" }
+		},
+		UrlFetchApp: {
+			fetch: (url, options) => {
+				requests.push({ url, options });
+				return {
+					getResponseCode: () => 200,
+					getContentText: () => JSON.stringify({ retcode: 0, message: "OK", data: { msg: "OK" } })
+				};
+			}
+		}
+	});
+	vm.runInContext(readFileSync(path.resolve(root, "services/google-script/index.js"), "utf8"), context);
+	const res = await vm.runInContext(`
+		(async () => {
+			const game = new Game("petit", { data: ["ltuid_v2=1; ltoken_v2=a; ltmid_v2=b; cookie_token_v2=c"] });
+			const region = game.fixRegion("prod_official_eu");
+			const result = await game.redeemCode({ uid: "90001", nickname: "Nova", region, cookie: "cookie_token_v2=c; ltuid_v2=1" }, { code: "PTPL1204", rewards: ["Curio Sea Whistle ×10"] });
+			return {
+				unsupported: CODE_REDEMPTION_UNSUPPORTED.has("petit"),
+				gameParam: game.getGameParam(),
+				link: game.getRedemptionLink(),
+				region,
+				result
+			};
+		})()
+	`, context);
+	assert.equal(res.unsupported, false);
+	assert.equal(res.gameParam, "petitplanet");
+	assert.equal(res.link, "https://planet.hoyoverse.com/en-us/redeem");
+	assert.equal(res.region, "EU");
+	assert.equal(res.result.success, true);
+	assert.equal(requests.length, 1);
+	assert.equal(requests[0].url, "https://hyg-sdk-os.hoyoverse.com/common/apicdkey/api/webExchangeCdkeyRisk");
+	assert.equal(requests[0].options.method, "POST");
+	assert.equal(requests[0].options.headers.Origin, "https://planet.hoyoverse.com");
+	const payload = JSON.parse(requests[0].options.payload);
+	assert.equal(payload.game_biz, "hyg_global");
+	assert.equal(payload.region, "prod_official_eu");
+	assert.equal(payload.uid, "90001");
+	assert.equal(payload.cdkey, "PTPL1204");
+	assert.equal(payload.device_uuid, "test-uuid");
+});
+
+test("petit: login resolves character uid/region from game card or role fallback and disables redeem without character", async () => {
+	const HoyoLab = require("../hoyolab-modules/template.js");
+	const PetitPlanet = require("../hoyolab-modules/petit/index.js");
+	const originalApp = globalThis.app;
+	const originalList = HoyoLab.list.slice();
+	const cookie = "ltoken_v2=tok; ltuid_v2=111; ltmid_v2=mid; cookie_token_v2=ctok; account_id_v2=111; account_mid_v2=mid";
+	try {
+		HoyoLab.list = [];
+		globalThis.app = {
+			Config: { get: () => "en-us" },
+			Error,
+			Logger: { info () {}, warn () {}, log () {} },
+			HoyoLab,
+			Got: async (_name, opts) => {
+				if (opts.url.includes("getGameRecordCard")) {
+					return { statusCode: 200, body: { retcode: 0, data: { list: []} } };
+				}
+				return {
+					statusCode: 200,
+					body: {
+						retcode: 0,
+						data: {
+							list: [{ game_uid: "90002", nickname: "Stella", region: "prod_official_eu", level: 12 }]
+						}
+					}
+				};
+			}
+		};
+
+		const withRole = new PetitPlanet({ id: 6, data: [{ cookie, redeemCode: true }]});
+		await withRole.login();
+		assert.equal(withRole.accounts.length, 1);
+		assert.equal(withRole.accounts[0].uid, "90002");
+		assert.equal(withRole.accounts[0].region, "prod_official_eu");
+		assert.equal(withRole.accounts[0].nickname, "Stella");
+		assert.equal(withRole.accounts[0].redeemCode, true);
+
+		globalThis.app.Got = async () => ({ statusCode: 200, body: { retcode: 0, data: { list: []} } });
+		const withoutRole = new PetitPlanet({ id: 7, data: [{ cookie, redeemCode: true }]});
+		await withoutRole.login();
+		assert.equal(withoutRole.accounts[0].uid, "111");
+		assert.equal(withoutRole.accounts[0].region, "Global");
+		assert.equal(withoutRole.accounts[0].redeemCode, false);
+		assert.equal(withoutRole.accounts[0].redeemTargets, null);
+
+		let roleFetches = 0;
+		globalThis.app.Got = async (_name, opts) => {
+			if (opts.url.includes("getGameRecordCard")) {
+				return { statusCode: 200, body: { retcode: 0, data: { list: []} } };
+			}
+			roleFetches++;
+			return {
+				statusCode: 200,
+				body: {
+					retcode: 0,
+					data: {
+						list: [
+							{ game_uid: "90001", nickname: "USChar", region: "prod_official_us", level: 5 },
+							{ game_uid: "90002", nickname: "EUChar", region: "prod_official_eu", level: 12 }
+						]
+					}
+				}
+			};
+		};
+		const multiRegion = new PetitPlanet({
+			id: 8,
+			data: [{
+				cookie,
+				redeemCode: true,
+				mainRegion: "prod_official_eu",
+				redeemRegions: ["prod_official_us", "prod_official_asia"]
+			}]
+		});
+		await multiRegion.login();
+		assert.equal(roleFetches, 1);
+		assert.deepEqual(
+			multiRegion.accounts[0].redeemTargets.map(t => [t.uid, t.region]),
+			[["90002", "prod_official_eu"], ["90001", "prod_official_us"]]
+		);
+	}
+	finally {
+		HoyoLab.list = originalList;
+		if (originalApp === undefined) {
+			delete globalThis.app;
+		}
+		else {
+			globalThis.app = originalApp;
+		}
+	}
+});
+
+test("petit: redeemRegions redeems public codes once per selected server, main server first", async () => {
+	const h = harness(new Map([["petit-code", ["OLD"]]]));
+	h.state.accounts = [{
+		...account,
+		platform: "petit",
+		uid: "90001",
+		region: "prod_official_us",
+		redeemTargets: [
+			{ uid: "90002", region: "prod_official_eu" },
+			{ uid: "90001", region: "prod_official_us" }
+		]
+	}];
+	const cron = h.load("crons/code-redeem/utils.js");
+	const result = await cron.checkAndRedeem({ petit: [{ code: "PTPL1204" }]});
+	assert.deepEqual(
+		h.calls.map(call => [call.json.uid, call.json.region]),
+		[["90002", "prod_official_eu"], ["90001", "prod_official_us"]]
+	);
+	assert.equal(result.success.length, 2);
+	await cron.checkAndRedeem({ petit: [{ code: "PTPL1204" }]});
+	assert.equal(h.calls.length, 2);
+});
+
+test("petit: single-use reward codes go to the main server", async () => {
+	const h = harness();
+	const RewardCode = h.load("hoyolab-modules/petit/redeem-code.js");
+	const rewardCodes = new RewardCode({ config: { url: { redemption: "https://example.test/redeem" } } });
+	await rewardCodes.redeemCode({
+		...account,
+		redeemTargets: [
+			{ uid: "90002", region: "prod_official_eu" },
+			{ uid: "90001", region: "prod_official_us" }
+		]
+	}, "SINGLEUSE");
+	assert.deepEqual(h.calls.map(call => [call.json.uid, call.json.region]), [["90002", "prod_official_eu"]]);
 });

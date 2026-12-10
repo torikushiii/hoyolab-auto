@@ -287,6 +287,13 @@
             data: [
                 {
                     cookie: '',
+                    redeemCode: false, // Auto-redeem codes. Multiple servers? Set mainRegion/redeemRegions below
+                    mainRegion: 'default', // Server to redeem on first, 'default' = HoYoLAB card character. See docs/REDEEM_REGIONS.md
+                    redeemRegions: [], // Extra servers to also redeem on, e.g. ['prod_official_us', 'prod_official_asia']
+                    discord: {
+                        userId: null,
+                    },
+                    allowedPlatforms: null,
                 },
             ],
         },

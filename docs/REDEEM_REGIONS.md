@@ -6,7 +6,7 @@ One HoYoLAB account can own a character on every server (America, Europe, Asia, 
 - `redeemRegions` adds extra servers that also receive public codes.
 - If the Hilichurl Workshop event is not linked to a character yet, it is linked to the `mainRegion` character, so its Primogem codes are earned and redeemed on the same server.
 
-Currently supported for **Genshin Impact** only.
+Currently supported for **Genshin Impact** and **Petit Planet**.
 
 ## Configuration
 
@@ -26,12 +26,12 @@ Currently supported for **Genshin Impact** only.
 }
 ```
 
-| Value | Server |
-|-------|--------|
-| `os_usa` | America |
-| `os_euro` | Europe |
-| `os_asia` | Asia |
-| `os_cht` | TW, HK, MO |
+| Value (Genshin) | Value (Petit Planet) | Server |
+|-----------------|----------------------|--------|
+| `os_usa` | `prod_official_us` | America |
+| `os_euro` | `prod_official_eu` | Europe |
+| `os_asia` | `prod_official_asia` | Asia |
+| `os_cht` | `prod_official_cht` | TW, HK, MO |
 
 | `mainRegion` | `redeemRegions` | Codes go to |
 |---|---|---|

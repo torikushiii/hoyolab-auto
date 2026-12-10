@@ -98,7 +98,7 @@ module.exports = class CheckIn {
 			platform: this.#instance.name,
 			rank: account.level,
 			username: account.nickname,
-			region: account.region ?? "Global",
+			region: (!account.region || account.region === "Global") ? "Global" : app.HoyoLab.getRegion(account.region),
 			total,
 			result,
 			assets: this.#assets(),
@@ -113,7 +113,7 @@ module.exports = class CheckIn {
 			platform: this.#instance.name,
 			rank: account.level,
 			username: account.nickname,
-			region: account.region ?? "Global",
+			region: (!account.region || account.region === "Global") ? "Global" : app.HoyoLab.getRegion(account.region),
 			result: reason ?? t("Unknown error"),
 			assets: this.#assets()
 		};
