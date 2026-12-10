@@ -115,7 +115,7 @@ module.exports = class Telegram extends require("./template.js") {
 
 		if (command === "redeem") {
 			// eslint-disable-next-line object-curly-spacing
-			const accounts = app.HoyoLab.getActiveAccounts({ blacklist: ["honkai", "tot", "petit"] });
+			const accounts = app.HoyoLab.getActiveAccounts({ blacklist: ["honkai", "tot"] });
 			if (accounts.length === 0) {
 				await this.send(t("There are no accounts available for redeeming codes."));
 				return;
@@ -199,6 +199,9 @@ module.exports = class Telegram extends require("./template.js") {
 						}
 						else if (game === "gi") {
 							game = "genshin";
+						}
+						else if (game === "pp") {
+							game = "petit";
 						}
 
 						const res = await app.HoyoLab.redeemCode(game, uid, code);

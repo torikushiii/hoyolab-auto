@@ -83,7 +83,7 @@
      const DISCORD_WEBHOOK = "https://discord.com/api/webhooks/...";
      ```
 
-   - **Automatic code redemption (optional):** Set `enableCodeRedemption` to `true` to redeem new codes on each scheduled run, including when the account has already checked in that day. Not supported for Honkai Impact 3rd or Petit Planet.
+   - **Automatic code redemption (optional):** Set `enableCodeRedemption` to `true` to redeem new codes on each scheduled run, including when the account has already checked in that day. Not supported for Honkai Impact 3rd.
 
      ```javascript
      const config = {

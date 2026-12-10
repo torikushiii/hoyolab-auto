@@ -35,6 +35,16 @@ const GAME_CONFIG = [
 		redemptionLink: "https://zenless.hoyoverse.com/redemption"
 	},
 	{
+		key: "petit",
+		gameBiz: "hyg_global",
+		modulePath: "./petit",
+		cacheKey: "petit-code",
+		accountFilter: "petit",
+		platform: "petit",
+		redeemable: true,
+		redemptionLink: "https://planet.hoyoverse.com/en-us/redeem"
+	},
+	{
 		key: "honkai",
 		modulePath: "./honkai",
 		cacheKey: "honkai-code",
