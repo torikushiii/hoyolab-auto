@@ -58,6 +58,7 @@
 			"Failed to register application commands": "Registrazione dei comandi dell'applicazione non riuscita",
 			"No ID provided for Platform.": "Nessun ID fornito per la piattaforma.",
 			"Invalid ID must be a number.": "ID non valido: deve essere un numero.",
+			"Invalid allowedUserIds: must be an array of user IDs.": "allowedUserIds non valido: deve essere un array di ID utente.",
 			"Invalid URL provided for Webhook Platform.": "L'URL fornito per la piattaforma webhook non è valido.",
 			"Send method not implemented by the Platform.": "Il metodo send non è implementato dalla piattaforma.",
 			"No type provided for webhook message preparation": "Nessun tipo fornito per la preparazione del messaggio webhook",

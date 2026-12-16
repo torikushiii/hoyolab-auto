@@ -1,5 +1,7 @@
 const { t } = require("../localization/index.js");
 
+const { isAuthorizedUser: checkAuthorizedUser } = require("./authorize.js");
+
 const {
 	ChannelType,
 	Client,
@@ -19,6 +21,10 @@ const ignoredChannels = [
 ];
 
 module.exports = class DiscordController extends require("./template.js") {
+	static isAuthorizedUser (id, allowlist) {
+		return checkAuthorizedUser(id, allowlist);
+	}
+
 	constructor (config) {
 		super("discord", config);
 
@@ -79,6 +85,10 @@ module.exports = class DiscordController extends require("./template.js") {
 				return;
 			}
 
+			if (!checkAuthorizedUser(discordID, this.allowedUserIds)) {
+				return;
+			}
+
 			if (app.Command.is(message)) {
 				const commandPrefix = app.Command.prefix;
 				const command = message.replace(commandPrefix, "").split(" ").find(Boolean);
@@ -97,6 +107,10 @@ module.exports = class DiscordController extends require("./template.js") {
 
 		client.on("interactionCreate", async (interaction) => {
 			if (!interaction.isChatInputCommand()) {
+				return;
+			}
+
+			if (!checkAuthorizedUser(interaction.user?.id, this.allowedUserIds)) {
 				return;
 			}
 

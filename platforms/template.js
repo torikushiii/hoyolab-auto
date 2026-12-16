@@ -1,5 +1,7 @@
 const { t } = require("../localization/index.js");
 
+const { normalizeAllowedUserIds } = require("./authorize.js");
+
 const WEBHOOK_REGEX = /https:\/\/discord.com\/api\/webhooks\/\d+\/[\w-]+/;
 
 module.exports = class Platform {
@@ -10,6 +12,7 @@ module.exports = class Platform {
 	#token;
 	#prefix;
 	#chatId;
+	#allowedUserIds;
 	#data;
 	#disableNotification;
 
@@ -46,6 +49,16 @@ module.exports = class Platform {
 		this.#token = config.token ?? null;
 		this.#prefix = config.prefix ?? null;
 		this.#chatId = config.chatId ?? null;
+		this.#allowedUserIds = [];
+		if (config.allowedUserIds !== undefined && config.allowedUserIds !== null) {
+			if (!Array.isArray(config.allowedUserIds)) {
+				throw new app.Error({
+					message: t("Invalid allowedUserIds: must be an array of user IDs.")
+				});
+			}
+
+			this.#allowedUserIds = normalizeAllowedUserIds(config.allowedUserIds);
+		}
 		this.#disableNotification = config.disableNotification ?? false;
 
 		this.#data = config.platform ?? {};
@@ -65,6 +78,7 @@ module.exports = class Platform {
 	get Prefix () { return this.#prefix; }
 	get prefix () { return this.#prefix; }
 	get chatId () { return this.#chatId; }
+	get allowedUserIds () { return [...this.#allowedUserIds]; }
 	get Data () { return this.#data; }
 	get data () { return this.#data; }
 	get disableNotification () { return this.#disableNotification; }
