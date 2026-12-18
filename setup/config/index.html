@@ -727,6 +727,8 @@
         let tearsAccountCount = 1;
         let zenlessAccountCount = 1;
         let gotifyPriorities = null;
+        let discordAllowedUserIds = null;
+        let telegramAllowedUserIds = null;
 
         const importButton = document.getElementById('importConfigButton');
         if (importButton) {
@@ -837,12 +839,14 @@
             setBooleanSelectValue(document.getElementById('discordActive'), discord.active);
             setInputValue(document.getElementById('discordBotId'), discord.botId);
             setInputValue(document.getElementById('discordToken'), discord.token);
+            discordAllowedUserIds = Array.isArray(discord.allowedUserIds) ? discord.allowedUserIds : null;
 
             const telegram = platformByType.telegram || {};
             setBooleanSelectValue(document.getElementById('telegramActive'), telegram.active);
             setInputValue(document.getElementById('telegramChatId'), telegram.chatId);
             setInputValue(document.getElementById('telegramToken'), telegram.token);
             setBooleanSelectValue(document.getElementById('disableNotification'), telegram.disableNotification);
+            telegramAllowedUserIds = Array.isArray(telegram.allowedUserIds) ? telegram.allowedUserIds : null;
 
             const webhook = platformByType.webhook || {};
             setBooleanSelectValue(document.getElementById('webhookActive'), webhook.active);
@@ -1211,6 +1215,7 @@
                         type: 'discord',
                         botId: document.getElementById('discordBotId').value || document.getElementById('discordBotId').placeholder,
                         token: document.getElementById('discordToken').value || document.getElementById('discordToken').placeholder,
+                        ...(discordAllowedUserIds && { allowedUserIds: discordAllowedUserIds }),
                     },
                     {
                         id: 2,
@@ -1219,6 +1224,7 @@
                         chatId: parseInt(document.getElementById('telegramChatId').value) || document.getElementById('telegramChatId').placeholder,
                         token: document.getElementById('telegramToken').value || document.getElementById('telegramToken').placeholder,
                         disableNotification: document.getElementById('disableNotification').value === 'true',
+                        ...(telegramAllowedUserIds && { allowedUserIds: telegramAllowedUserIds }),
                     },
                     {
                         id: 3,

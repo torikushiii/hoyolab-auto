@@ -23,6 +23,10 @@ This is an **OPTIONAL** feature. If you want to receive a Telegram notification 
 9. Paste your user ID into the `chatId` Telegram field at the `config.json5` file.
 10. You should receive a Telegram notification when the check-in is successful and any other features that you have enabled.
 
+## Command authorization
+
+Commands (`/stamina`, `/expedition`, `/notes`, `/redeem`) and redeem callbacks are only accepted from authorized users. With the default empty `allowedUserIds: []`, only messages and callbacks from the configured `chatId` chat are accepted (for a private `chatId`, that is your own user ID); anyone else who DMs the bot is ignored. Set `allowedUserIds: [123456789]` (your Telegram user ID) to also allow yourself in other chats, or to restrict a group `chatId` to specific user IDs.
+
 # Screenshots
 Here are some screenshots of the bot in action:
 

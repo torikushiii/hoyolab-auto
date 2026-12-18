@@ -26,6 +26,10 @@
             type: 'discord', // This platform is optional, only use this if you have want to access commands via Discord bot
             botId: '123', // Your Discord bot ID
             token: '(YOUR_DISCORD_BOT_TOKEN)',
+            // OPTIONAL but strongly recommended if anyone else can reach this bot: Discord user IDs (strings)
+            // allowed to run commands via this bot, e.g. ['123456789']. While empty, ANY user who can message
+            // the bot (any server, channel or DM it can see) can run prefix and slash commands on your accounts.
+            allowedUserIds: [],
         },
         {
             id: 2,
@@ -33,6 +37,12 @@
             type: 'telegram',
             chatId: 123, // You can follow this guide to create a bot: https://github.com/torikushiii/hoyolab-auto/blob/main/setup/TELEGRAM.md
             token: '(YOUR_TELEGRAM_BOT_TOKEN)',
+            // OPTIONAL: Telegram user IDs (numbers or strings) allowed to run commands, e.g. [123456789].
+            // While empty, only messages/callbacks from the configured chatId chat are accepted (a private
+            // chatId is your own user ID). Set this to also allow listed users in other chats, or to restrict
+            // a group chatId to listed users. While unset, anyone who DMs the bot is rejected unless that
+            // DM is the configured chatId chat.
+            allowedUserIds: [],
             disableNotification: false, // Set to true if you want to disable notification for Telegram bot (sounds, vibration, etc.)
         },
         {

@@ -224,6 +224,8 @@ in `cookies`, a warning is logged and that account is skipped.
 ## Notifications Setup
 For setting up Discord or Telegram notifications, refer to the [setup folder](https://github.com/torikushiii/hoyolab-auto/tree/main/setup).
 
+Discord and Telegram bot commands can be restricted per platform with `allowedUserIds` in `config.json5` (see `default.config.json5`). On Discord, while it is empty any user who can message the bot can run commands, so set it if the bot is reachable by others. On Telegram, while it is empty only messages/callbacks from the configured `chatId` chat are accepted.
+
 [Gotify notifications](./setup/GOTIFY.md) are also supported. Configure a `gotify`
 platform with your server URL and application token to receive check-in results,
 reminders, redemption results, and cookie alerts. The setup generator can import

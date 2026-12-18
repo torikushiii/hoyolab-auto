@@ -1,5 +1,7 @@
 const { t } = require("../localization/index.js");
 
+const { isAuthorizedTelegramUser } = require("./authorize.js");
+
 module.exports = class Telegram extends require("./template.js") {
 	lastUpdatedId = 0;
 	firstRun = true;
@@ -14,6 +16,10 @@ module.exports = class Telegram extends require("./template.js") {
 		"/notes",
 		"/redeem"
 	];
+
+	static isAuthorizedUser (id, allowlist, chatId, contextChatId) {
+		return isAuthorizedTelegramUser(id, allowlist, chatId, contextChatId);
+	}
 
 	constructor (config) {
 		super("telegram", config);
@@ -176,6 +182,15 @@ module.exports = class Telegram extends require("./template.js") {
 			this.handlingCallbackQuery = true;
 
 			try {
+				if (!isAuthorizedTelegramUser(
+					messageData.callback_query.from?.id,
+					this.allowedUserIds,
+					this.chatId,
+					messageData.callback_query.message?.chat?.id
+				)) {
+					return;
+				}
+
 				const data = messageData.callback_query.data;
 				if (typeof data === "string" && data.startsWith("redeem:")) {
 					const parts = data.split(":");
@@ -261,6 +276,11 @@ module.exports = class Telegram extends require("./template.js") {
 			}
 			else if (update.message) {
 				const { message } = update;
+
+				if (!isAuthorizedTelegramUser(message.from?.id, this.allowedUserIds, this.chatId, message.chat?.id)) {
+					continue;
+				}
+
 				let handled = false;
 
 				if (typeof message.text === "string") {
